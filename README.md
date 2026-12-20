@@ -29,8 +29,6 @@
 
 ## 自己重跑
 
-需要 Python 3.10 以上。
-
 ```bash
 cd poc
 pip install -r requirements.txt
