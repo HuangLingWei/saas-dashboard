@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代幣化美股週末動態估值 · 專題成果</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f7f7f8;--panel:#fff;--line:#e6e6ea;--text:#18181b;--muted:#6b6b76;--soft:#f1f1f4;
+  --accent:#4f46e5;--good:#15803d;--bad:#b91c1c;--warn:#b45309;
+  --c-frozen:#9ca3af;--c-token:#d97706;--c-linear:#2563eb;--c-rf:#db2777;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f0f11;--panel:#18181b;--line:#2a2a30;--text:#f4f4f5;--muted:#a1a1aa;--soft:#222227;
+  --accent:#818cf8;--good:#4ade80;--bad:#f87171;--warn:#fbbf24;
+  --c-frozen:#71717a;--c-token:#f59e0b;--c-linear:#60a5fa;--c-rf:#f472b6;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.top{display:flex;align-items:center;gap:12px;height:60px}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--text);color:var(--panel);display:grid;place-items:center;font-weight:700}
+.top b{font-size:16px}.top .sp{flex:1}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.real{color:var(--good);border-color:currentColor}
+h1{font-size:28px;margin:32px 0 4px}
+.lead{color:var(--muted);margin:0 0 24px;max-width:820px}
+.grid{display:grid;gap:16px}
+.k4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.4fr 1fr}
+@media(max-width:900px){.k4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h2{font-size:16px;margin:0}.card .sub{color:var(--muted);font-size:13px;margin:2px 0 14px}
+.kpi .lbl{color:var(--muted);font-size:13px}.kpi .val{font-size:32px;font-weight:600;letter-spacing:-.5px;margin:4px 0 2px}
+.kpi .note{font-size:12px;color:var(--muted)}
+section{margin:28px 0}
+.chart{position:relative;height:300px}
+.chart.tall{height:340px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500;font-size:13px}
+tr.best td{background:color-mix(in srgb,var(--good) 10%,transparent)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.ctl{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--text)}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--muted);margin-left:6px}
+.tag.test{color:var(--accent)}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.mini div{background:var(--soft);border-radius:10px;padding:10px 12px}
+.mini span{display:block;font-size:12px;color:var(--muted)}.mini b{font-size:20px}
+.callout{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 8%,transparent);padding:12px 16px;border-radius:8px;font-size:14px}
+ul.plain{margin:0;padding-left:18px}ul.plain li{margin:4px 0}
+footer{color:var(--muted);font-size:12px;padding:28px 0 48px;border-top:1px solid var(--line);margin-top:36px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="logo">W</div><b>代幣化美股週末動態估值</b><span class="sp"></span>
+  <span class="pill" id="srcPill"></span>
+</div></header>
+
+<main class="wrap">
+  <h1>週末代幣價格，能不能提前告訴我們週一開盤價？</h1>
+  <p class="lead">美股週末休市，但 Solana 鏈上的代幣化美股（xStocks）24/7 交易。我們比較週末代幣漲跌與週一開盤跳空，並用 AI 模型預測週一開盤價，和傳統預言機「凍結在週五收盤價」的做法比誤差。<span id="periodTxt"></span></p>
+
+  <div class="grid k4" id="kpis"></div>
+
+  <section class="grid g2">
+    <div class="card">
+      <h2>預測週一開盤跳空：各方法誤差（測試集）</h2>
+      <p class="sub" id="testTxt"></p>
+      <div class="chart"><canvas id="maeChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>模型比較明細</h2>
+      <p class="sub">MAE、RMSE 單位為百分點；改善幅度相對凍結基準</p>
+      <table id="modelTable"></table>
+      <p class="sub" style="margin-top:14px" id="linTxt"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="callout" id="insight"></div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card">
+      <h2>週末代幣漲跌 vs. 週一開盤跳空</h2>
+      <p class="sub">每一點是一檔股票的一個週末；虛線為「完全反映」的 45° 線</p>
+      <div class="chart tall"><canvas id="scatter"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>隨機森林特徵重要度</h2>
+      <p class="sub">模型幾乎只靠「週末代幣漲跌」一個特徵</p>
+      <div class="chart tall"><canvas id="featChart"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>週末案例回放</h2>
+    <p class="sub">選一檔股票和一個週末，看代幣整個週末怎麼走，以及各方法預測的週一開盤價</p>
+    <div class="ctl">
+      <select id="selTicker"></select>
+      <select id="selWeekend"></select>
+    </div>
+    <div class="grid g2">
+      <div class="chart tall"><canvas id="caseChart"></canvas></div>
+      <div>
+        <table id="caseTable"></table>
+        <div class="mini" id="caseMini"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card">
+      <h2>方法</h2>
+      <ul class="plain">
+        <li><b>跳空</b>：週一開盤價 ÷ 週五收盤價 − 1（Yahoo Finance）</li>
+        <li><b>週末代幣漲跌</b>：代幣在週五收盤後到週一開盤前最後一根完整小時 K 線的漲跌（GeckoTerminal，Solana DEX）</li>
+        <li><b>跳空反映率</b>：代幣漲跌 ÷ 實際跳空，只計 |跳空| &gt; 0.5% 的樣本</li>
+        <li><b>測試集</b>：依時間切分，最後 30% 的週末不參與訓練</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>限制</h2>
+      <ul class="plain">
+        <li>只有 24 個週末、5 檔股票，樣本小，結果僅供課堂 PoC 參考。</li>
+        <li>大事件常在週一美東 8–9 點盤前才反映（例如 NVDA 2026/11/23 跳空 +33%），不全是週末本身。</li>
+        <li>代幣價格用每小時 K 線，DEX 流動性有限時價格可能失真。</li>
+        <li>本頁不構成任何投資建議。</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer id="foot"></footer>
+</main>
+
+<script>
+const D = /*__DATA__*/null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = {frozen:css('--c-frozen'), token:css('--c-token'), linear:css('--c-linear'), rf:css('--c-rf'),
+           text:css('--text'), muted:css('--muted'), line:css('--line'), accent:css('--accent')};
+Chart.defaults.color = C.muted; Chart.defaults.borderColor = C.line;
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+const pct = (v,d=2) => (v>0?'+':'')+v.toFixed(d)+'%';
+const NAMES = {frozen:'凍結在週五收盤（傳統預言機）', token:'直接用代幣漲跌', linear:'線性回歸', rf:'隨機森林'};
+const MODEL_KEY = m => m.includes('凍結')?'frozen':m.includes('代幣')?'token':m.includes('線性')?'linear':'rf';
+
+// header
+const pill = document.getElementById('srcPill');
+pill.textContent = D.source==='REAL' ? '真實資料' : '模擬資料';
+if (D.source==='REAL') pill.classList.add('real');
+document.getElementById('periodTxt').textContent = `資料期間 ${D.period}。`;
+
+// KPIs
+const S = D.stats, M = D.models;
+const frozen = M.find(m=>MODEL_KEY(m['模型'])==='frozen'), best = [...M].sort((a,b)=>a['MAE(%)']-b['MAE(%)'])[0];
+const kpis = [
+  ['跳空反映率（中位數）', (S['跳空反映率中位數（|跳空|>0.5%）']*100).toFixed(1)+'%', '週末代幣漲跌反映了幾成週一跳空'],
+  ['方向一致率', (S['方向一致率']*100).toFixed(1)+'%', '代幣漲跌與跳空同方向的比例'],
+  ['測試集最佳 MAE', best['MAE(%)'].toFixed(2)+'%', `${best['模型'].replace('基準：','')}；凍結基準 ${frozen['MAE(%)'].toFixed(2)}%`],
+  ['誤差改善', best['MAE 比凍結基準改善(%)'].toFixed(1)+'%', `樣本 ${S['樣本數（股票×週末）']} 筆、${S['週末數']} 個週末`],
+];
+document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="card kpi"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
+
+// MAE chart + table
+document.getElementById('testTxt').textContent = `訓練集 ${D.setup['訓練集']}；測試集 ${D.setup['測試集']}`;
+document.getElementById('linTxt').textContent = `線性回歸：${D.setup['線性回歸']}`;
+new Chart(maeChart, {type:'bar',
+  data:{labels:M.map(m=>NAMES[MODEL_KEY(m['模型'])]), datasets:[{data:M.map(m=>m['MAE(%)']),
+    backgroundColor:M.map(m=>C[MODEL_KEY(m['模型'])]), borderRadius:6, barThickness:28}]},
+  options:{indexAxis:'y', maintainAspectRatio:false, plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:c=>`MAE ${c.raw.toFixed(2)}%`}}},
+    scales:{x:{title:{display:true,text:'平均絕對誤差 MAE（%），越小越好'},grid:{color:C.line}},y:{grid:{display:false}}}}});
+const tbl = document.getElementById('modelTable');
+tbl.innerHTML = '<tr><th>方法</th><th>MAE</th><th>RMSE</th><th>方向正確</th><th>改善</th></tr>' +
+  M.map(m=>{const k=MODEL_KEY(m['模型']);return `<tr class="${m===best?'best':''}"><td><span class="dot" style="background:${C[k]}"></span>${NAMES[k]}</td>
+  <td>${m['MAE(%)'].toFixed(2)}</td><td>${m['RMSE(%)'].toFixed(2)}</td><td>${m['方向正確率']==null?'—':(m['方向正確率']*100).toFixed(1)+'%'}</td><td>${m['MAE 比凍結基準改善(%)'].toFixed(1)}%</td></tr>`}).join('');
+
+const lin = M.find(m=>MODEL_KEY(m['模型'])==='linear');
+document.getElementById('insight').innerHTML =
+  `<b>主要發現：</b>週末代幣價格本身就是很好的週一開盤估值訊號。只要直接套用代幣漲跌，測試集誤差就從凍結基準的 ${frozen['MAE(%)'].toFixed(2)}% 降到 ${best['MAE(%)'].toFixed(2)}%（改善 ${best['MAE 比凍結基準改善(%)'].toFixed(0)}%）。`+
+  `AI 模型（線性回歸 ${lin['MAE(%)'].toFixed(2)}%）同樣大幅優於凍結價格，但在這麼小的樣本下沒有勝過最簡單的代幣基準，我們把它當作對照組與未來加入更多特徵的起點。`;
+
+// scatter
+const TCOL = ['#2563eb','#d97706','#16a34a','#9333ea','#dc2626'];
+const lim = Math.ceil(Math.max(...D.cases.map(c=>Math.max(Math.abs(c.gap),Math.abs(c.token_ret)))))+2;
+new Chart(scatter, {type:'scatter',
+  data:{datasets:[...D.tickers.map((t,i)=>({label:t, data:D.cases.filter(c=>c.ticker===t).map(c=>({x:c.token_ret,y:c.gap,c})),
+      backgroundColor:TCOL[i%5]+'cc', pointRadius:4.5, pointHoverRadius:7})),
+    {label:'完全反映', type:'line', data:[{x:-lim,y:-lim},{x:lim,y:lim}], borderColor:C.muted, borderDash:[5,5], borderWidth:1, pointRadius:0}]},
+  options:{maintainAspectRatio:false, plugins:{tooltip:{callbacks:{label:x=>x.raw.c?`${x.raw.c.ticker} ${x.raw.c.fri}→${x.raw.c.mon}：代幣 ${pct(x.raw.c.token_ret)}、跳空 ${pct(x.raw.c.gap)}`:''}}},
+    scales:{x:{min:-lim,max:lim,title:{display:true,text:'週末代幣漲跌（%）'}},y:{min:-lim,max:lim,title:{display:true,text:'週一開盤跳空（%）'}}}}});
+
+// feature importance
+const FI = D.setup['隨機森林特徵重要度'], FN = {token_ret:'週末代幣漲跌',token_range:'週末代幣振幅',log_volume:'週末成交量（log）',btc_ret:'同期比特幣漲跌'};
+new Chart(featChart, {type:'bar', data:{labels:Object.keys(FI).map(k=>FN[k]||k), datasets:[{data:Object.values(FI), backgroundColor:C.rf, borderRadius:6, barThickness:26}]},
+  options:{indexAxis:'y', maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>(c.raw*100).toFixed(1)+'%'}}},
+    scales:{x:{max:1,ticks:{callback:v=>(v*100)+'%'}},y:{grid:{display:false}}}}});
+
+// case explorer
+const selT = document.getElementById('selTicker'), selW = document.getElementById('selWeekend');
+selT.innerHTML = D.tickers.map(t=>`<option>${t}</option>`).join('');
+let caseChart;
+function fillWeekends(){
+  const list = D.cases.filter(c=>c.ticker===selT.value).reverse();
+  selW.innerHTML = list.map((c,i)=>`<option value="${D.cases.indexOf(c)}">${c.fri} → ${c.mon}（跳空 ${pct(c.gap)}）${c.test?'［測試集］':''}</option>`).join('');
+  showCase();
+}
+function showCase(){
+  const c = D.cases[+selW.value];
+  const labels = c.series.map(p=>{const d=new Date(p[0]);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:00`});
+  const n = labels.length, preds = Object.entries(c.pred).filter(([k,v])=>v!=null);
+  const ds = [{label:c.symbol+' 鏈上代幣（每小時）', data:c.series.map(p=>p[1]), borderColor:C.accent, backgroundColor:C.accent, borderWidth:2, pointRadius:0, tension:.2},
+    {label:'週五收盤', data:labels.map((_,i)=>i===0?c.fri_close:null), pointRadius:6, backgroundColor:C.text, borderColor:C.text, showLine:false},
+    {label:'週一實際開盤', data:labels.map((_,i)=>i===n-1?c.mon_open:null), pointRadius:9, pointStyle:'star', borderColor:C.bad||'#dc2626', backgroundColor:css('--bad'), borderWidth:2, showLine:false},
+    ...preds.map(([k,v])=>({label:'預測：'+NAMES[k], data:labels.map((_,i)=>i===n-1?+(c.fri_close*(1+v/100)).toFixed(2):null), pointRadius:6, pointStyle:'rectRot', backgroundColor:C[k], borderColor:C[k], showLine:false}))];
+  if (caseChart) caseChart.destroy();
+  caseChart = new Chart(document.getElementById('caseChart'), {type:'line', data:{labels, datasets:ds},
+    options:{maintainAspectRatio:false, spanGaps:true, interaction:{mode:'nearest',intersect:false},
+      plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}},
+      scales:{x:{ticks:{maxTicksLimit:7},grid:{display:false}},y:{title:{display:true,text:'價格（USD）'}}}}});
+  const errs = preds.map(([k,v])=>[k,v,Math.abs(v-c.gap)]), bestK = errs.reduce((a,b)=>a[2]<b[2]?a:b)[0];
+  document.getElementById('caseTable').innerHTML = '<tr><th>方法</th><th>預測開盤價</th><th>預測跳空</th><th>誤差</th></tr>'+
+    errs.map(([k,v,e])=>`<tr class="${k===bestK?'best':''}"><td><span class="dot" style="background:${C[k]}"></span>${NAMES[k]}</td><td>${(c.fri_close*(1+v/100)).toFixed(2)}</td><td>${pct(v)}</td><td>${e.toFixed(2)}</td></tr>`).join('');
+  document.getElementById('caseMini').innerHTML = `<div><span>實際跳空</span><b>${pct(c.gap)}</b></div><div><span>週末代幣漲跌</span><b>${pct(c.token_ret)}</b></div><div><span>週五收盤 → 週一開盤</span><b style="font-size:16px">${c.fri_close} → ${c.mon_open}</b></div>` +
+    (c.test?'':`<div style="grid-column:1/-1;font-size:12px;color:${C.muted}">此週末屬於訓練集，線性回歸為樣本內配適；隨機森林只在測試集週末顯示。</div>`);
+}
+selT.onchange = fillWeekends; selW.onchange = showCase;
+fillWeekends();
+
+document.getElementById('foot').innerHTML = `資料來源：GeckoTerminal（Solana 鏈上 DEX 每小時 K 線）、Yahoo Finance（美股日線、比特幣每小時價格）。資料性質：${D.source==='REAL'?'真實公開市場資料':'模擬資料'}。頁面產生於 ${D.built}。<br>2026 區塊鏈應用設計 期末專題 PoC，對應題目十五「AI 驅動 RWA 動態估值與風險評級系統」。本頁不構成投資建議。`;
+</script>
+</body>
+</html>
