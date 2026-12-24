@@ -240,14 +240,15 @@ new Chart(featChart, {type:'bar', data:{labels:Object.keys(FI).map(k=>FN[k]||k),
 // case explorer
 const selT = document.getElementById('selTicker'), selW = document.getElementById('selWeekend');
 selT.innerHTML = D.tickers.map(t=>`<option>${t}</option>`).join('');
+const REPLAY = [...D.cases, ...D.briefCases];
 let caseChart;
 function fillWeekends(){
-  const list = D.cases.filter(c=>c.ticker===selT.value).reverse();
-  selW.innerHTML = list.map((c,i)=>`<option value="${D.cases.indexOf(c)}">${c.fri} → ${c.mon}（跳空 ${pct(c.gap)}）${c.test?'［測試集］':''}</option>`).join('');
+  const list = REPLAY.filter(c=>c.ticker===selT.value).reverse();
+  selW.innerHTML = list.map((c,i)=>`<option value="${REPLAY.indexOf(c)}">${c.fri} → ${c.mon}（跳空 ${pct(c.gap)}）${c.brief?'［快報新週末］':c.test?'［測試集］':''}</option>`).join('');
   showCase();
 }
 function showCase(){
-  const c = D.cases[+selW.value];
+  const c = REPLAY[+selW.value];
   const labels = c.series.map(p=>{const d=new Date(p[0]);return `${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:00`});
   const n = labels.length, preds = Object.entries(c.pred).filter(([k,v])=>v!=null);
   const ds = [{label:c.symbol+' 鏈上代幣（每小時）', data:c.series.map(p=>p[1]), borderColor:C.accent, backgroundColor:C.accent, borderWidth:2, pointRadius:0, tension:.2},
@@ -263,7 +264,7 @@ function showCase(){
   document.getElementById('caseTable').innerHTML = '<tr><th>方法</th><th>預測開盤價</th><th>預測跳空</th><th>誤差</th></tr>'+
     errs.map(([k,v,e])=>`<tr class="${k===bestK?'best':''}"><td><span class="dot" style="background:${C[k]}"></span>${NAMES[k]}</td><td>${(c.fri_close*(1+v/100)).toFixed(2)}</td><td>${pct(v)}</td><td>${e.toFixed(2)}</td></tr>`).join('');
   document.getElementById('caseMini').innerHTML = `<div><span>實際跳空</span><b>${pct(c.gap)}</b></div><div><span>週末代幣漲跌</span><b>${pct(c.token_ret)}</b></div><div><span>週五收盤 → 週一開盤</span><b style="font-size:16px">${c.fri_close} → ${c.mon_open}</b></div>` +
-    (c.test?'':`<div style="grid-column:1/-1;font-size:12px;color:${C.muted}">此週末屬於訓練集，線性回歸為樣本內配適；隨機森林只在測試集週末顯示。</div>`);
+    (c.test?'':`<div style="grid-column:1/-1;font-size:12px;color:${C.muted}">${c.brief?'此週末來自每週快報，不在報告的統計內；線性回歸沿用報告的係數，隨機森林不重新計算。':'此週末屬於訓練集，線性回歸為樣本內配適；隨機森林只在測試集週末顯示。'}</div>`);
 }
 selT.onchange = fillWeekends; selW.onchange = showCase;
 fillWeekends();

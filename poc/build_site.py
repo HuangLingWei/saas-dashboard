@@ -25,12 +25,17 @@ lin_txt = summary["模型設定"]["線性回歸"]
 a = float(lin_txt.split("=")[1].split("+")[0])
 b = float(lin_txt.split("+")[1].split("×")[0])
 
+
+def weekend_line(token, symbol, fri, mon):
+    # 週五 15:00 到週一 9:00（美東），只畫開盤前的代幣走勢
+    t0 = pd.Timestamp(f"{fri} 15:00", tz="America/New_York").tz_convert("UTC")
+    t1 = pd.Timestamp(f"{mon} 09:00", tz="America/New_York").tz_convert("UTC")
+    tk = token[(token["symbol"] == symbol) & (token["time_utc"] >= t0) & (token["time_utc"] < t1)]
+    return [[t.strftime("%Y-%m-%dT%H:%MZ"), round(c, 3)] for t, c in zip(tk["time_utc"], tk["close"])]
+
+
 cases = []
 for r in weekend.sort_values(["fri_date", "ticker"]).itertuples():
-    # 週五 15:00 到週一 9:00（美東），只畫開盤前的代幣走勢
-    t0 = pd.Timestamp(f"{r.fri_date} 15:00", tz="America/New_York").tz_convert("UTC")
-    t1 = pd.Timestamp(f"{r.mon_date} 09:00", tz="America/New_York").tz_convert("UTC")
-    tk = token[(token["symbol"] == r.symbol) & (token["time_utc"] >= t0) & (token["time_utc"] < t1)]
     is_test = (r.ticker, r.fri_date) in test_keys
     cases.append({
         "ticker": r.ticker, "symbol": r.symbol, "fri": r.fri_date, "mon": r.mon_date,
@@ -43,7 +48,7 @@ for r in weekend.sort_values(["fri_date", "ticker"]).itertuples():
             "linear": round((a + b * r.token_ret) * 100, 3),
             "rf": round(rf_map[(r.ticker, r.fri_date)] * 100, 3) if is_test else None,
         },
-        "series": [[t.strftime("%Y-%m-%dT%H:%MZ"), round(c, 3)] for t, c in zip(tk["time_utc"], tk["close"])],
+        "series": weekend_line(token, r.symbol, r.fri_date, r.mon_date),
     })
 
 # 每週快報（weekly_brief.py 累積的真實資料）；模型係數沿用報告的線性回歸，不重新訓練
@@ -64,6 +69,22 @@ if source == "REAL" and brief_csv.exists():
             "linear": num((a + b * token_ret) * 100, 3),
         })
 
+# 快報的週末也放進案例回放；另列一份，不進散布圖和統計
+series_csv = config.BASE_DIR / "weekly" / "token_hourly.csv"
+brief_cases = []
+if brief and series_csv.exists():
+    brief_token = pd.read_csv(series_csv, parse_dates=["time_utc"])
+    for c in brief:
+        line = weekend_line(brief_token, config.TICKERS[c["ticker"]], c["fri"], c["mon"])
+        if c["gap"] is None or c["token_ret"] is None or not line:
+            continue
+        brief_cases.append({
+            **{k: c[k] for k in ("ticker", "fri", "mon", "fri_close", "mon_open", "gap", "token_ret")},
+            "symbol": config.TICKERS[c["ticker"]], "test": False, "brief": True,
+            "pred": {"frozen": 0.0, "token": c["token_ret"], "linear": c["linear"], "rf": None},
+            "series": line,
+        })
+
 data = {
     "source": source,
     "built": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -74,6 +95,7 @@ data = {
     "models": summary["模型比較"],
     "cases": cases,
     "brief": brief,
+    "briefCases": brief_cases,
 }
 
 html = (config.BASE_DIR / "site_template.html").read_text(encoding="utf-8")
