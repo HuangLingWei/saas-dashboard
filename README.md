@@ -2,7 +2,7 @@
 
 2026 區塊鏈應用設計 期末專題。美股週末休市，但鏈上的代幣化美股（xStocks 等）24/7 交易；本專題用代幣的週末價格，估計美股週一開盤的跳空，對應老師參考題型「題目十五：AI 驅動 RWA 動態估值與風險評級系統」。
 
-**成果網頁：https://huanglingwei.github.io/saas-dashboard/**
+**成果網頁：https://huanglingwei.github.io/tokenized-stock-weekend/**
 
 ## 主要結果（真實資料）
 
