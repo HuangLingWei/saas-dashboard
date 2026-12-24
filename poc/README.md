@@ -1,6 +1,6 @@
 # 代幣化美股週末價格偏離：AI 動態估值 PoC
 
-區塊鏈應用設計 期末專題，是 [saas-dashboard](../README.md) repo 的 `poc/` 資料夾。對應老師參考題型「題目十五：AI 驅動 RWA 動態估值與風險評級系統」。
+區塊鏈應用設計 期末專題，是 [tokenized-stock-weekend](../README.md) repo 的 `poc/` 資料夾。對應老師參考題型「題目十五：AI 驅動 RWA 動態估值與風險評級系統」。
 
 ## 安裝
 
