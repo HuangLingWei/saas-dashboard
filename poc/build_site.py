@@ -46,6 +46,24 @@ for r in weekend.sort_values(["fri_date", "ticker"]).itertuples():
         "series": [[t.strftime("%Y-%m-%dT%H:%MZ"), round(c, 3)] for t, c in zip(tk["time_utc"], tk["close"])],
     })
 
+# 每週快報（weekly_brief.py 累積的真實資料）；模型係數沿用報告的線性回歸，不重新訓練
+def num(v, digits):
+    return None if pd.isna(v) else round(float(v), digits)
+
+
+brief_csv = config.BASE_DIR / "weekly" / "weekly_brief.csv"
+brief = []
+if source == "REAL" and brief_csv.exists():
+    for r in pd.read_csv(brief_csv).itertuples():
+        token_ret = r.token_mon_preopen / r.token_fri_close - 1
+        brief.append({
+            "ticker": r.ticker, "fri": r.fri_date, "mon": r.mon_date,
+            "fri_close": num(r.stock_fri_close, 2), "mon_open": num(r.stock_mon_open, 2),
+            "gap": num((r.stock_mon_open / r.stock_fri_close - 1) * 100, 3),
+            "token_ret": num(token_ret * 100, 3),
+            "linear": num((a + b * token_ret) * 100, 3),
+        })
+
 data = {
     "source": source,
     "built": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -55,6 +73,7 @@ data = {
     "setup": summary["模型設定"],
     "models": summary["模型比較"],
     "cases": cases,
+    "brief": brief,
 }
 
 html = (config.BASE_DIR / "site_template.html").read_text(encoding="utf-8")

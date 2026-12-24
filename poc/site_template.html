@@ -69,6 +69,14 @@ a{color:var(--accent)}
 
   <div class="grid k4" id="kpis"></div>
 
+  <section class="card">
+    <h2>每週偏離快報</h2>
+    <p class="sub">每週美股重新開盤後自動更新（真實資料）。這裡是報告完成後的新週末，沒有併入本頁其他統計，模型也沒有重新訓練。</p>
+    <div class="ctl"><select id="selBrief" aria-label="選擇快報週末"></select></div>
+    <div style="overflow-x:auto"><table id="briefTable"></table></div>
+    <p class="sub" style="margin:14px 0 0" id="briefTxt"></p>
+  </section>
+
   <section class="grid g2">
     <div class="card">
       <h2>預測週一開盤跳空：各方法誤差（測試集）</h2>
@@ -167,6 +175,32 @@ const kpis = [
   ['誤差改善', best['MAE 比凍結基準改善(%)'].toFixed(1)+'%', `樣本 ${S['樣本數（股票×週末）']} 筆、${S['週末數']} 個週末`],
 ];
 document.getElementById('kpis').innerHTML = kpis.map(k=>`<div class="card kpi"><div class="lbl">${k[0]}</div><div class="val">${k[1]}</div><div class="note">${k[2]}</div></div>`).join('');
+
+// weekly brief
+const selB = document.getElementById('selBrief'), B = D.brief;
+const cell = (v,f) => v==null ? '缺資料' : f(v);
+function showBrief(){
+  const rows = B.filter(r=>r.fri===selB.value);
+  document.getElementById('briefTable').innerHTML =
+    '<tr><th>股票</th><th>休市前收盤</th><th>重新開盤</th><th>實際跳空</th><th>代幣週末漲跌</th><th>線性回歸預測</th><th>反映率</th></tr>' +
+    rows.map(r=>{
+      const cap = r.gap==null||r.token_ret==null ? '缺資料' : Math.abs(r.gap)>0.5 ? (r.token_ret/r.gap*100).toFixed(0)+'%' : '—';
+      return `<tr><td>${r.ticker}</td><td>${cell(r.fri_close,v=>v.toFixed(2))}</td><td>${cell(r.mon_open,v=>v.toFixed(2))}</td><td>${cell(r.gap,pct)}</td><td>${cell(r.token_ret,pct)}</td><td>${cell(r.linear,pct)}</td><td>${cap}</td></tr>`;
+    }).join('');
+  const ok = rows.filter(r=>r.gap!=null&&r.token_ret!=null);
+  const mae = f => (ok.reduce((s,r)=>s+Math.abs(f(r)-r.gap),0)/ok.length).toFixed(2)+'%';
+  document.getElementById('briefTxt').textContent = (ok.length
+    ? `這個週末的平均誤差（${ok.length} 檔）：凍結在休市前收盤 ${mae(()=>0)}、直接用代幣漲跌 ${mae(r=>r.token_ret)}、線性回歸 ${mae(r=>r.linear)}。` : '')
+    + '反映率＝代幣漲跌 ÷ 實際跳空，|跳空| 不到 0.5% 時不計（—）。來源：GeckoTerminal、Yahoo Finance。';
+}
+if (B.length) {
+  selB.innerHTML = [...new Map(B.map(r=>[r.fri,r.mon]))].reverse().map(([f,m])=>`<option value="${f}">${f} → ${m}</option>`).join('');
+  selB.onchange = showBrief;
+  showBrief();
+} else {
+  selB.hidden = true;
+  document.getElementById('briefTxt').textContent = '還沒有快報資料，第一次自動更新後會出現在這裡。';
+}
 
 // MAE chart + table
 document.getElementById('testTxt').textContent = `訓練集 ${D.setup['訓練集']}；測試集 ${D.setup['測試集']}`;

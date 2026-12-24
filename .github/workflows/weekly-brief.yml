@@ -1,0 +1,57 @@
+name: 每週偏離快報
+
+on:
+  schedule:
+    # UTC 時間；台北為 23:17。美股開盤是台北 21:30（夏令）或 22:30（冬令）
+    # 週二再跑一次，補週一休市或沒抓到的情況
+    - cron: "17 15 * * 1,2"
+  workflow_dispatch:
+  push:            # 合併到 main 時先跑一次，補上最近的週末
+    branches: [main]
+    paths: [".github/workflows/weekly-brief.yml", "poc/weekly_brief.py"]
+  pull_request:    # 只試跑抓資料和產生網頁，不提交
+    paths: [".github/workflows/weekly-brief.yml", "poc/**"]
+
+permissions:
+  contents: write  # 提交新資料
+  pages: write     # 通知 GitHub Pages 重新發布
+
+concurrency:
+  group: weekly-brief-${{ github.ref }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: poc/requirements.txt
+      - run: pip install -r requirements.txt
+        working-directory: poc
+      - name: 抓最新週末資料
+        run: python weekly_brief.py
+        working-directory: poc
+      - name: 產生網頁
+        run: python build_site.py
+        working-directory: poc
+      - name: 有新資料才提交並發布
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add poc/weekly
+          if git diff --cached --quiet; then
+            echo "資料沒有變動，不提交"
+            exit 0
+          fi
+          git add index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "每週偏離快報自動更新"
+          git push
+          # 用 GITHUB_TOKEN 推送不一定會觸發 Pages，所以明確要求重新發布
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

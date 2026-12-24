@@ -27,6 +27,7 @@ python run_all.py          # 抓真實資料並分析
 | `plots.py` | 輸出 4 張簡報用圖表 |
 | `run_all.py` | 一鍵執行全部 |
 | `build_site.py` + `site_template.html` | 把結果輸出成 repo 根目錄的 `index.html`（成果網頁） |
+| `weekly_brief.py` | 每週偏離快報：抓最新週末，累積到 `weekly/weekly_brief.csv`（不影響報告數字） |
 | `app.py` | Streamlit DEMO：`streamlit run app.py` |
 
 ## 輸出（output/ 資料夾）
@@ -54,3 +55,7 @@ python run_all.py          # 抓真實資料並分析
 - 部分代幣會把股利再投資，代幣價格和股價的「水準」會慢慢拉開，所以分析一律用「週末漲跌幅」而不是價格水準；殘餘偏離指標會受這點小幅影響。
 - 搜尋交易池若抓錯，到 GeckoTerminal 網站查正確的池子地址，填進 `config.POOL_OVERRIDES`。
 - 提早收盤日要依 NYSE 官方行事曆自行確認。
+
+## 每週自動更新
+
+`.github/workflows/weekly-brief.yml` 每週一、週二 15:17 UTC（台北 23:17，美股開盤後）執行 `weekly_brief.py` 和 `build_site.py`，資料有變才提交並更新網站。週二那次用來補週一休市或沒抓到的情況。要馬上更新：GitHub 的 Actions 分頁 → 每週偏離快報 → Run workflow。
